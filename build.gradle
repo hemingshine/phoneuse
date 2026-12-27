@@ -1,0 +1,29 @@
+plugins {
+    id 'base'
+    id 'com.android.application' version '9.0.1' apply false
+}
+
+tasks.register('emulatorApks', Sync) {
+    group = 'build'
+    description = 'Build the two signed development APKs and stage the portable installer.'
+    dependsOn ':app:assembleDebug', ':pad:assembleDebug'
+    from('app/build/outputs/apk/debug') { include 'app-debug.apk'; rename { 'agent.apk' } }
+    from('pad/build/outputs/apk/debug') { include 'pad-debug.apk'; rename { 'pad.apk' } }
+    from('tools') { include 'Install-PhoneUse.ps1', 'Install-PhoneUse.cmd', 'INSTALL.md' }
+    into layout.buildDirectory.dir('phoneuse')
+}
+
+tasks.register('emulatorZip', Zip) {
+    group = 'build'
+    description = 'Package the APKs and installer without any machine or user data.'
+    from tasks.named('emulatorApks')
+    archiveFileName = 'PhoneUse-V2-Emulator.zip'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    doFirst {
+        ['agent.apk', 'pad.apk', 'Install-PhoneUse.cmd', 'Install-PhoneUse.ps1', 'INSTALL.md'].each { filename ->
+            if (!layout.buildDirectory.file("phoneuse/$filename").get().asFile.isFile()) {
+                throw new GradleException("Missing installer file: $filename")
+            }
+        }
+    }
+}

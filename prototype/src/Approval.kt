@@ -1,0 +1,9 @@
+package demo
+
+// Local veto in addition to model risk reporting. No page text can grant permission.
+internal object Approval {
+    private val funds=Regex("""资金|金额|支付|付款|扣款|转[账帐]|收款|汇款|红包|打赏|投币|下单|结算|交易|购买|付费|续费|充值|提现|开通会员|充值卡|免密|钱包|银行卡|余额|退款|借款|分期|贷款|理财|捐赠|捐款|订单|收银台|订购|订阅费|免费试用|自动续|押金|预付|费用|[￥¥$€£₹]|\d+(?:\.\d+)?\s*(?:元|块钱|人民币|美元|港币)|\b(?:buy|pay|payment|checkout|purchase|billing|subscribe|refund|transfer|donate|CNY|RMB|USD)\b""",RegexOption.IGNORE_CASE)
+    fun monetary(vararg evidence:String)=evidence.any{funds.containsMatchIn(it)}
+    fun automatic(enabled:Boolean,warning:String?,forced:Boolean=false,catalog:Boolean=false)=enabled && !forced &&
+        (catalog || !monetary(warning.orEmpty()))
+}

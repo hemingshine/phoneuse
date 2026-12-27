@@ -1,0 +1,21 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = 'dev.phoneuse.v2.pad'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'dev.phoneuse.v2.pad'
+        minSdk = 35
+        targetSdk = 35
+        versionCode = 13
+        versionName = '2.0.13'
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+apply from: rootProject.file('gradle/debug-signing.gradle')

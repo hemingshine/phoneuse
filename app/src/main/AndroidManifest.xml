@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+ <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
+ <application android:allowBackup="false" android:icon="@drawable/phoneuse" android:label="PhoneUse V2" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  <activity android:name="demo.Console" android:windowSoftInputMode="adjustResize" android:screenOrientation="portrait" android:launchMode="singleTask" android:configChanges="mcc|mnc|locale|layoutDirection|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|density|uiMode|fontScale|colorMode" android:exported="true">
+   <intent-filter>
+    <action android:name="android.intent.action.MAIN"/>
+    <category android:name="android.intent.category.LAUNCHER"/>
+   </intent-filter>
+  </activity>
+ </application>
+ <instrumentation android:name="demo.Session" android:targetPackage="dev.phoneuse.v2.agent"/>
+</manifest>

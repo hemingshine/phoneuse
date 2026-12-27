@@ -1,0 +1,12 @@
+// Reuse the local prototype debug certificate for updates. It is never exported.
+// A clean checkout uses the standard Android debug signing configuration.
+def localCertificate = rootProject.file('prototype-v2/build-local/debug.p12')
+if (localCertificate.isFile()) {
+    android.signingConfigs.debug {
+        storeFile = localCertificate
+        storeType = 'PKCS12'
+        storePassword = 'labtest'
+        keyAlias = 'demo'
+        keyPassword = storePassword
+    }
+}

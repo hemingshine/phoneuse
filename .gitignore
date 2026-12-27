@@ -1,0 +1,14 @@
+/.gradle/
+/.gradle-user-home/
+/.kotlin/
+/.idea/
+**/build/
+**/build-local/
+/local.properties
+/*.iml
+**/*.p12
+**/*.jks
+**/*.keystore
+**/*.dpapi
+**/session.key
+/dist/
