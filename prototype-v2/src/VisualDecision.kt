@@ -64,14 +64,14 @@ ${m.progressContext()}
 对并排按钮或图标，先看图标、勾选、高亮及同排对比判断状态，原生信息仅辅助定位和防误触。按截图确认的按钮填写 anchor 和名称，point 对准它的中心。不得把邻近按钮当作同一目标。当前项要求本次新增时，已处于目标状态的对象直接跳过，返回列表选择其他对象；不要对已经满足的对象反向操作或反复申请 DONE。
 严格只输出一个 JSON 对象，字段如下
 {"page":"所处页面及对象","surface":"page","action":"TAP","target":"目标按钮原文或图标用途","owner":"所属对象","point":[500,500],"role":"button","state":"normal","confidence":95,"impact":"NAV","why":"实际变化和本步理由","expect":"动作后可检查的结果","funds":false,"capture":false}
-surface 为 page/overlay/loading。action 为 TAP/TYPE/DOWN/UP/BACK/WAIT/DONE/FALLBACK。DOWN 查看下面，UP 查看上面。BACK 仅系统返回，不能点击返回箭头代替。只有 TAP/TYPE 填 point、role、state、confidence。point 是当前最上层目标内部中心，完整图片左上 [0,0] 右下 [1000,1000] 的整数，非像素。不能点系统栏、键盘、遮挡处、已选或禁用项。role 为 button/tab/icon/item/toggle/input。state 只能 normal。confidence 为 0-100 整数。不确定、需要取消已选状态时 FALLBACK。TYPE 必须是可编辑框，另填 text，逐字复制用户原文。impact 仅纯导航 NAV、未提交编辑 EDIT、可能写入或改变状态 VERIFY，钱款相关 funds=true。有明确24小时选择器时可附 pickerTime 为表头当前 HH:mm，禁止猜测。""")
+surface 为 page/overlay/loading。action 为 TAP/TYPE/DOWN/UP/BACK/WAIT/DONE/FALLBACK。DOWN 查看下面，UP 查看上面。BACK 仅系统返回，不能点击返回箭头代替。只有 TAP/TYPE 填 point、role、state、confidence。point 是当前最上层目标内部中心，完整图片左上 [0,0] 右下 [1000,1000] 的整数，非像素。不能点系统栏、键盘、遮挡处、已选或禁用项。role 为 button/tab/icon/item/toggle/input。state 只能 normal。confidence 为 0-100 整数。不确定、需要取消已选状态时 FALLBACK。TYPE 必须是可编辑框，另填 text，逐字复制用户原话或当前目标中的内容。impact 仅纯导航 NAV、未提交编辑 EDIT、可能写入或改变状态 VERIFY，钱款相关 funds=true。有明确24小时选择器时可附 pickerTime 为表头当前 HH:mm，禁止猜测。""")
         }
 
-        fun decode(raw:String,goal:String):VisualDecision?=try{
-            parse(JSONObject(raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()),goal)
+        fun decode(raw:String,goal:String,allowedInput:List<String> = listOf(goal)):VisualDecision?=try{
+            parse(JSONObject(raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()),allowedInput)
         }catch(_:JSONException){null}catch(_:IllegalArgumentException){null}
 
-        private fun parse(o:JSONObject,goal:String):VisualDecision?{
+        private fun parse(o:JSONObject,allowedInput:List<String>):VisualDecision?{
             val fields=setOf("page","surface","action","target","owner","point","role","state","confidence","impact","why","expect","funds","capture","text","pickerTime","anchor")
             require(o.keys().asSequence().all{it in fields})
             fun string(k:String)=(o.opt(k) as? String).orEmpty().trim().also{require(it.length<=180 && it.none(Char::isISOControl))}
@@ -87,7 +87,7 @@ surface 为 page/overlay/loading。action 为 TAP/TYPE/DOWN/UP/BACK/WAIT/DONE/FA
             val impact=string("impact")
             require(impact in setOf("NAV","EDIT","VERIFY") && o.opt("funds") is Boolean)
             val label=string("target")
-            val text=if(action==NextAction.TYPE)Projection.input(goal,string("text"))?:return null else ""
+            val text=if(action==NextAction.TYPE)Projection.input(allowedInput,string("text"))?:return null else ""
             val control=if(action==NextAction.TAP || action==NextAction.TYPE){
                 val p=o.getJSONArray("point")
                 require(p.length()==2 && label.isNotEmpty())

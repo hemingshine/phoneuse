@@ -49,8 +49,8 @@ internal class ControlMenu(options:List<Option>,val browse:BrowseWindow?=null,
         if(items.values.count{it.action==c.action && it.title==c.title}!=1)return null
         return c.title
     }
-    fun repeatedMiss(d:Direction,goal:String)=misses.any{it.first==d.action &&
-        controlName(it.second)==controlName(d.target)} && direct(d,goal)==null
+    fun repeatedMiss(d:Direction,goal:String,allowedInput:List<String> = listOf(goal))=misses.any{it.first==d.action &&
+        controlName(it.second)==controlName(d.target)} && direct(d,goal,allowedInput)==null
     private val items=options.sortedWith(compareBy({it.y},{it.x})).mapIndexed{i,c->"C${i+1}" to c}.toMap()
     fun describe(action:NextAction?=null)=items.entries.filter{action==null || it.value.action==action}
         .joinToString("\n"){(ref,c)->"$ref "+c.describe()}.ifBlank{"无"}
@@ -68,7 +68,7 @@ internal class ControlMenu(options:List<Option>,val browse:BrowseWindow?=null,
     }
     private fun matching(d:Direction)=items.filterValues{it.action==d.action && it.matches(d.target)}
     // The first decision may bind only a unique literal name on this frame.
-    fun direct(d:Direction,goal:String):Binding?{
+    fun direct(d:Direction,goal:String,allowedInput:List<String> = listOf(goal)):Binding?{
         val exact=matching(d)
         // A ref plus the complete literal title is a single decision. Never use the
         // ref alone to break a true homonym, select an inverse action, or infer text.
@@ -87,19 +87,19 @@ internal class ControlMenu(options:List<Option>,val browse:BrowseWindow?=null,
         if(d.ref.isNotBlank() && d.ref!=match.key)return null
         val c=match.value
         if(c.tried || d.action==NextAction.DESELECT)return null
-        val value=if(d.action==NextAction.TYPE)Projection.input(goal,d.direct)?:return null else ""
+        val value=if(d.action==NextAction.TYPE)Projection.input(allowedInput,d.direct)?:return null else ""
         return Binding(c.operation,c.id,value)
     }
     // For descriptions or duplicate names a second, scoped choice must echo the exact
     // option and cannot contradict a literal match or a valid ref in the first decision.
-    fun resolve(d:Direction,ref:String,title:String,text:String,goal:String):Binding?{
+    fun resolve(d:Direction,ref:String,title:String,text:String,goal:String,allowedInput:List<String> = listOf(goal)):Binding?{
         val c=items[ref]?:return null
         if(c.action!=d.action || title!=c.title)return null
         val exact=matching(d)
         if(exact.isNotEmpty() && ref !in exact)return null
         if(d.ref in items && d.ref!=ref)return null
         if(d.ref !in items && items.values.count{it.action==c.action && it.title==c.title}>1)return null
-        val value=if(d.action==NextAction.TYPE)Projection.input(goal,text)?:return null else ""
+        val value=if(d.action==NextAction.TYPE)Projection.input(allowedInput,text)?:return null else ""
         return Binding(c.operation,c.id,value)
     }
 }

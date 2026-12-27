@@ -364,11 +364,13 @@ data class EffectCheck(val kind:String,val text:String=""){
 const val ALARM_QUESTION="请确认要设置的闹钟时间（24 小时制）"
 object AlarmTime {
     private val value=Regex("""(?<![0-9])([01]?[0-9]|2[0-3])(?:[:：]([0-5]\d)|点(?:([0-5]?\d)分?|半|整)?)(?!\d)""")
+    private val exclude=Regex("搜索|查找|取消|删除|关闭|分钟后|小时后|视频|教程|如何|怎么")
+    private val clauseSplit=Regex("""[，,。；;！!\n]+|然后|之后|接着|最后""")
     private fun fmt(h:Int,m:Int)=h.toString().padStart(2,'0')+":"+m.toString().padStart(2,'0')
-    fun choices(goal:String):List<String>{
-        if("闹钟" !in goal || !Regex("设|定|建|添加|调到|调成").containsMatchIn(goal) ||
-            Regex("搜索|查找|取消|删除|关闭|分钟后|小时后|视频|教程|如何|怎么").containsMatchIn(goal))return emptyList()
-        val g=goal.replace(Regex("([零一二三四五六七八九十两]{1,3})点")){m->
+    private fun parseClause(text:String):List<String>{
+        if("闹钟" !in text || !Regex("设|定|建|添加|调到|调成").containsMatchIn(text) ||
+            exclude.containsMatchIn(text))return emptyList()
+        val g=text.replace(Regex("([零一二三四五六七八九十两]{1,3})点")){m->
             val v=m.groupValues[1].replace('两','二')
             val nums="零一二三四五六七八九"
             val n=if('十' in v) (v.substringBefore("十").firstOrNull()?.let{nums.indexOf(it)}?:1)*10+
@@ -386,6 +388,18 @@ object AlarmTime {
             match.groupValues[1].startsWith('0')->listOf(fmt(h,m))
             else->listOf(fmt(h%12,m),fmt(h%12+12,m))
         }
+    }
+    fun choices(goal:String):List<String>{
+        val clauses=goal.split(clauseSplit).map{it.trim()}.filter{it.isNotEmpty()}
+        val alarmClauses=clauses.filter{"闹钟" in it}
+        if(alarmClauses.size>1)return emptyList()
+        if(alarmClauses.size==1){
+            val clause=alarmClauses[0]
+            if(exclude.containsMatchIn(clause))return emptyList()
+            val parsed=parseClause(clause)
+            if(parsed.isNotEmpty())return parsed
+        }
+        return parseClause(goal)
     }
     fun isCommit(label:String)=Regex("""确认|确定|保存|完成|(?:^|[\s，,/])(好|OK|Save|Done)(?:$|[\s，,/])""",RegexOption.IGNORE_CASE).containsMatchIn(label)
     fun selected(labels:List<String>,hour:String?,minute:String?):String?{

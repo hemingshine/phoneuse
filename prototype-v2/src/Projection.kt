@@ -103,4 +103,11 @@ object Projection {
         val index=goal.indexOf(value,ignoreCase=true)
         return if(index<0)null else goal.substring(index,index+value.length)
     }
+    fun input(sources:List<String>,value:String):String?{
+        if(value.isBlank() || value.length>64 || value.any{it.isISOControl()})return null
+        for(source in sources){
+            input(source,value)?.let{return it}
+        }
+        return null
+    }
 }

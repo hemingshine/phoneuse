@@ -237,8 +237,12 @@ class Navigator(private val ui:UiAutomation,private val vd:VirtualDisplay,privat
                 memory.stages=steps.perform(Operation(Kind.PLAN,"确定阶段目标和完成标准",submit={
                     registry.compile(goal,model,memory.loop.decisionHistory()+
                         (if(clock.isNotEmpty())"\n用户指定的闹钟时间 "+clock else ""),catalogRead,authorize).map{stage->
-                        if(stage.interactive && clock.isNotEmpty() && "闹钟" in stage.source)
-                            stage.copy(alarmTime=clock) else stage
+                        if(stage.interactive && "闹钟" in stage.source){
+                            val stageClock=AlarmTime.choices(stage.source).singleOrNull()
+                                ?: clock.takeIf{it.isNotEmpty()}
+                                ?: AlarmTime.choices(stage.objective).singleOrNull().orEmpty()
+                            if(stageClock.isNotEmpty())stage.copy(alarmTime=stageClock) else stage
+                        } else stage
                     }
                 },verify={check(it.isNotEmpty()){"当前工具无法完成该请求"}}))
             }catch(e:NeedDetails){
@@ -371,6 +375,34 @@ class Navigator(private val ui:UiAutomation,private val vd:VirtualDisplay,privat
         }
         current=null
         return if(left>0)"已保留原有应用任务。" else ""
+    }
+    internal suspend fun abandon():Boolean{
+        current=null
+        if(id<=0)return false
+        for((t,tid) in owned.toList().asReversed()){
+            if(t !in created && tid>0 && privateStack(t,tid) && !onMain(t.pkg)){
+                shell("am display move-stack $tid 0")
+            }
+        }
+        val toRemove=(created.toList()+residents.values.toList()).distinctBy{it.second}
+        for((t,tid) in toRemove.asReversed()){
+            if(tid>0 && privateStack(t,tid)){
+                shell("am stack remove $tid")
+                var polls=0
+                while(!taskGone(t,tid) && ++polls<10)delay(150)
+            }
+        }
+        if(!emptyDisplay()){
+            val displayBlock=stacks().substringAfter("Display #$id ","").substringBefore("\nDisplay #")
+            for(line in displayBlock.lineSequence()){
+                if(line.startsWith("  * Task{") && "type=standard " in line && "U=0 " in line){
+                    val tid=line.substringAfter("#").substringBefore(" ").toIntOrNull()?:continue
+                    shell("am stack remove $tid")
+                }
+            }
+        }
+        owned.clear();created.clear();opening.clear();residents.clear()
+        return awaitVacant()
     }
     internal suspend fun awaitVacant():Boolean{
         repeat(10){

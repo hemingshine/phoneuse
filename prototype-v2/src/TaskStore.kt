@@ -22,6 +22,13 @@ class TaskStore(context:Context){
         list.put(JSONArray().put(input).put(JSONArray(steps)).put(answer))
         seal(chat,chatAAD,list.toString().toByteArray())
     }
+    fun keepLatest(limit:Int=1){
+        val list=history()
+        if(list.length()<=limit)return
+        val kept=JSONArray()
+        for(i in (list.length()-limit).coerceAtLeast(0) until list.length())kept.put(list.get(i))
+        seal(chat,chatAAD,kept.toString().toByteArray())
+    }
     private fun open(source:AtomicFile,domain:ByteArray):ByteArray{
         val bytes=source.readFully()
         val c=Cipher.getInstance("AES/GCM/NoPadding")

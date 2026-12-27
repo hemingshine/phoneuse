@@ -80,6 +80,7 @@ class Session:Instrumentation(){
     private var display:VirtualDisplay?=null
     private var reader:ImageReader?=null
     private var job:Job?=null
+    private var cleanupJob:Job?=null
     private var watching:Job?=null
     private var transfer:CompletableDeferred<Boolean>?=null
     @Volatile private var automatic=false
@@ -186,7 +187,8 @@ class Session:Instrumentation(){
     private var planProbe=false
     private var toolProbe=false
     private var probe=false
-    override fun onCreate(args:Bundle?){super.onCreate(args);audit64=args?.getString("audit64");planProbe=args?.getString("planProbe")=="true";toolProbe=args?.getString("toolProbe")=="true";probe=args?.getString("probe")=="true";start()}
+    private var trimChat=false
+    override fun onCreate(args:Bundle?){super.onCreate(args);audit64=args?.getString("audit64");planProbe=args?.getString("planProbe")=="true";toolProbe=args?.getString("toolProbe")=="true";probe=args?.getString("probe")=="true";trimChat=args?.getString("trimChat")=="1";start()}
     private fun status(s:String){main.status.text=s;if(::monitor.isInitialized)monitor.progress.text=s;Log.i("PhoneUse",s.substringBefore("「"))}
     private fun render(){
         monitor.image.setImageBitmap(if(!hidden && !locked)last else null)
@@ -313,10 +315,27 @@ class Session:Instrumentation(){
             }
             "stop","stopOverlay","stopNotice","stopPrompt"->if(activeGoal!=null){
                 val source=when(cmd){"stopOverlay"->"悬浮窗";"stopNotice"->"通知栏";"stopPrompt"->"审批窗口";else->"控制台"}
+                val goal=checkNotNull(activeGoal)
+                val writer=job
+                val nav=if(::navigator.isInitialized)navigator else null
+                val priorCleanup=cleanupJob
                 cancelRun()
-                conclude(checkNotNull(activeGoal),"已从${source}结束任务。已执行的操作不会自动撤销。"+
+                conclude(goal,"已从${source}结束任务。已执行的操作不会自动撤销。"+
                     (memory.loop.reports+listOfNotNull(memory.loop.partialReport())).joinToString("\n"))
                 idle();status("任务已停止")
+                if(nav!=null){
+                    cleanupJob=scope.launch{
+                        priorCleanup?.join()
+                        withTimeoutOrNull(2500){writer?.join()}
+                        val empty=runCatching{nav.abandon()}.getOrDefault(false)
+                        handler.post{
+                            if(activeGoal==null && !moving && ::navigator.isInitialized && navigator===nav){
+                                if(empty)releaseScreen()
+                                sync()
+                            }
+                        }
+                    }
+                }
             }
             "lock"->{locked=true;cancelRun();last=null;monitor.detach();render()
                 if(activeGoal!=null){restoring=false;paused=true;sync();status("已锁屏，解锁后可继续")}}
@@ -357,6 +376,7 @@ class Session:Instrumentation(){
             main.step(Step(Kind.CHECK,"已回复 · "+(selection?.let{memory.loop.choices[it]}?:reply.orEmpty().ifBlank{"重新观察"}),Phase.OBSERVED))
             main.results(memory.loop.reports)
         }
+        val pendingCleanup=cleanupJob
         val previous=job
         val resuming=paused
         if(!resuming){memory=TaskMemory();hidden=false;store.stages=emptyList()}
@@ -371,6 +391,7 @@ class Session:Instrumentation(){
         status(if(resuming)"正在重新核验任务" else "正在检查执行环境")
         monitor.notifyStop()
         job=scope.launch{
+            pendingCleanup?.join()
             previous?.join()
             navigator.clearTarget()
             if(!resuming)navigator.newTask()
@@ -461,6 +482,10 @@ class Session:Instrumentation(){
                 Log.w("PhoneUse","interrupted",e)
                 finishRun("执行中断 · "+(e.message?:"请核对副屏").take(70),false,runCatching{navigator.emptyDisplay()}.getOrDefault(false))
             }
+            catch(e:LinkageError){
+                Log.e("PhoneUse","linkage error",e)
+                finishRun("运行组件校验失败，请重新安装最新版本",false,runCatching{navigator.emptyDisplay()}.getOrDefault(false))
+            }
         }
     }
     override fun onStart(){
@@ -476,12 +501,8 @@ class Session:Instrumentation(){
             check(key.isNotBlank()){"模型凭据未就绪"}
             model=DeepSeek(key)
             attachScreen()
-            if(audit64=="verifyExecution"){
-                ScreenLoop(navigator,Target("test.one","test.one.Main","测试"),model,"","","","").verifyExecution()
-                Log.i("PUAudit","PASS ScreenLoop execution loaded on ART")
-                audit64=null
-            }
             store=TaskStore(targetContext)
+            if(trimChat){store.keepLatest(1);trimChat=false}
             audit64?.let{data->scope.launch{ToolProbe.audit(model,targetContext.packageManager,if(data=="offlinePad")"offline" else data)}}
             if(planProbe)scope.launch{ToolProbe.planning(model,targetContext.packageManager)}
             if(toolProbe){

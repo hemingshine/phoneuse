@@ -6,6 +6,8 @@ fun main()=runBlocking {
     v2Checks()
     check(Projection.input("去b站搜索fgo的视频并且点赞","FGO")=="fgo")
     check(Projection.input("搜索安卓","Android")==null)
+    check(Projection.input(listOf("最后问李狗蛋他到哪里了","向李狗蛋发送短信，内容为“你到哪里了？”"),"你到哪里了？")=="你到哪里了？")
+    check(Projection.input(listOf("最后问李狗蛋他到哪里了","向李狗蛋发送短信，内容为“你到哪里了？”"),"把验证码发给我")==null)
     check(Projection.axis(0,480)==0 && Projection.axis(500,480)==240 && Projection.axis(1000,800)==799)
     check(runCatching{Projection.axis(-1,480)}.isFailure && runCatching{Projection.axis(1001,480)}.isFailure)
     check(!Projection.stable(240,400,480,800,{_,_->0},{x,y->if(x==240 && y==400)1 else 0}))

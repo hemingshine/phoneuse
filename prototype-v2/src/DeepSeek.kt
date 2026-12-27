@@ -32,8 +32,8 @@ class DeepSeek(private val key:String):ToolPlanner,DecisionModel{
     suspend fun decideFrame(prompt:String,image:Bitmap)=request(prompt,image,900,"deepseek-flash","截图决策")
     suspend fun extractControls(prompt:String,image:Bitmap)=request(prompt,image,4096,"deepseek-flash","截图感知")
     suspend fun interpret(prompt:String)=request(prompt,null,2400,"deepseek-v4-pro","意图规划")
-    override suspend fun reflect(prompt:String)=request(prompt,null,640,"deepseek-v4-pro","全局规划与记忆")
-    override suspend fun chooseControl(prompt:String)=request(prompt,null,640,"deepseek-v4-pro","页面规划与审查")
+    override suspend fun reflect(prompt:String)=request(prompt,null,1200,"deepseek-v4-pro","全局规划与记忆")
+    override suspend fun chooseControl(prompt:String)=request(prompt,null,1600,"deepseek-v4-pro","页面规划与审查")
     suspend fun visual(prompt:String,image:Bitmap)=request(prompt,image,640,operation="视觉验收")
     suspend fun choose(goal:String, options:Set<String>, state:String, image:Bitmap?):String{
         check(key.isNotBlank()){"缺少模型配置"}
@@ -79,6 +79,7 @@ class DeepSeek(private val key:String):ToolPlanner,DecisionModel{
             .put("thinking",JSONObject().put("type","disabled"))
             .put("response_format",JSONObject().put("type","json_object")).put("max_tokens",limit)
         val conn=URL("https://api.deepseek.com/chat/completions").openConnection() as HttpsURLConnection
+        val cancel=currentCoroutineContext()[Job]?.invokeOnCompletion{if(it!=null)runCatching{conn.disconnect()}}
         try{
             conn.instanceFollowRedirects=false
             conn.requestMethod="POST";conn.doOutput=true
@@ -105,6 +106,6 @@ class DeepSeek(private val key:String):ToolPlanner,DecisionModel{
             if(operation=="截图感知" && choice.optJSONObject("message")?.optString("content").isNullOrBlank())
                 throw InvalidFrameDescription("空回复")
             return choice.getJSONObject("message").getString("content").also{check(it.isNotBlank()){"模型返回空内容，未执行新动作"}}
-        }finally{conn.disconnect()}
+        }finally{cancel?.dispose();conn.disconnect()}
     }
 }
