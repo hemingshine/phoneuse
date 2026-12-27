@@ -4,6 +4,13 @@ PhoneUse V2 是一个运行在 **Android 15+（API 35）** 端侧的通用手机
 
 用 Android Studio 打开包含 `settings.gradle` 和 `gradlew.bat` 的项目根目录即可，默认构建 V2（当前版本 `2.0.16`）。本机工作区保留 V1（`prototype/`）及历史研究资料，独立源码包仅包含 V2 工程和配套脚本。
 
+<p align="center">
+  <img src="docs/demo.gif" width="320" alt="PhoneUse V2 副屏并行演示（前 1 分钟 3.5x 加速预览）" />
+</p>
+<p align="center">
+  <sub>主屏正常刷微信、打拼音，悬浮窗内可见独立副屏同步操作 B 站（前 1 分钟 3.5x 加速预览）</sub>
+</p>
+
 ---
 
 ## Agent 整体架构
